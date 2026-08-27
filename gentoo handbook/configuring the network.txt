@@ -1,0 +1,281 @@
+Automatic network configuration
+
+Maybe it just works?
+
+If the system is connected to an Ethernet network with an IPv6 router or DHCP server, it's very likely that the system's network was configured automatically. If additional, advanced configuration is not required, Internet connectivity can be tested.
+Using DHCP
+
+DHCP (Dynamic Host Configuration Protocol) assists in network configuration, and can automatically provide configuration for a variety of parameters including: IP address, network mask, routes, DNS servers, NTP servers, etc.
+
+DHCP requires that a server be running on the same Layer 2 (Ethernet) segment as the client requesting a lease. DHCP is often used on RFC1918 (private) networks, but is also used to acquire public IP information from ISPs.
+
+By default the Gentoo live media uses NetworkManager which will automatically connect to via DHCP, if this is not the case then check the Ethernet cable for issues.
+Testing the network
+
+A properly configured default route is a critical component of Internet connectivity, route configuration can be checked with:
+ip route
+
+default via 192.168.0.1 dev enp1s0
+
+If no default route is defined, Internet connectivity is unavailable, and additional configuration is required.
+
+Basic internet connectivity can be confirmed with a ping:
+ping -c 3 1.1.1.1
+Tip
+It's helpful to start by pinging a known IP address instead of a hostname. This can isolate DNS issues from basic Internet connectivity issues.
+
+Outbound HTTPS access and DNS resolution can be confirmed with:
+curl --location gentoo.org --output /dev/null
+
+Unless curl reports an error, or other tests fail, the installation process can be continued with disk preparation.
+
+If curl reports an error, but Internet-bound pings work, DNS may need configuration.
+
+If Internet connectivity has not been established, first interface information should be verified, then:
+
+    nmtui can be used to assist in network configuration.
+    Application specific configuration may be required.
+    Manual network configuration can be attempted.
+
+Obtaining interface info
+
+If networking doesn't work out of the box, additional steps must be taken to enable Internet connectivity. Generally, the first step is to enumerate host network interfaces.
+
+The ip command, part of the sys-apps/iproute2 package, can be used to query and configure system networking.
+
+The link argument can be used to display network interface links:
+ip link
+
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+4: enp1s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast state UP mode DEFAULT group default qlen 1000
+    link/ether e8:40:f2:ac:25:7a brd ff:ff:ff:ff:ff:ff
+
+The address argument can be used to query device address information:
+ip address
+
+2: enp1s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast state UP group default qlen 1000<pre>
+    link/ether e8:40:f2:ac:25:7a brd ff:ff:ff:ff:ff:ff
+    inet 10.0.20.77/22 brd 10.0.23.255 scope global enp1s0
+       valid_lft forever preferred_lft forever
+    inet6 fe80::ea40:f2ff:feac:257a/64 scope link
+       valid_lft forever preferred_lft forever
+
+The output of this command contains information for each network interface on the system. Entries begin with the device index, followed by the device name: enp1s0.
+Tip
+If no interfaces other than the lo (loopack) are displayed, then the networking hardware is faulty, or the driver for the interface has not been loaded into the kernel. Both situations reach beyond the scope of this Handbook. Please ask for support in contact #gentoo (webchat).
+
+For consistency, the handbook will assume that the primary network interface is called enp1s0.
+Note
+As a result of the shift toward predictable network interface names, the interface name on the system can be quite different than the old eth0 naming convention. Modern Gentoo boot media uses interface names with prefixes such as eno0, ens1, or enp5s0.
+Wireless Setup
+Optional: Checking wireless
+
+iw may be used to display the current wireless settings on the card, this should also show that the kernel wireless stack is working (note that the iw command is only available on the following architectures: amd64, x86, arm, arm64, ppc, ppc64, and riscv):
+iw dev wlp9s0 info
+Note
+Some wireless cards may have a device name of wlan0 or ra0 instead of wlp9s0. Run ip link to determine the correct device name.
+Using NetworkManager
+
+The fastest way to enable wireless connectivity in the Gentoo Live media is by using the nmtui command and following the on-screen instructions to setup the wireless network.
+nmtui
+
+LiveGUI users can click on the network icon in the bottom right of the taskbar to also configure WiFi.
+Using net-setup
+
+On some architectures, e.g. HPPA, a user may be required to use the tool net-setup to configure a wireless connection if NetworkManager isn't available yet.
+killall dhcpcd
+net-setup enp1s0
+
+net-setup will ask some questions about the network environment and will use that information to configure wpa_supplicant or static addressing.
+Important
+Network status should be tested after any configuration steps are taken. In the event that the configuration scripts do not work, manual network configuration is required.
+Manual setup
+
+Wireless networks may alternatively be set up with a daemon such as wpa_supplicant or iwd. For more information on configuring wireless networking in Gentoo Linux, please read the Wireless networking chapter in the Gentoo Handbook.}}
+Manually connecting to an open network
+
+For most users, there are only two settings needed to connect, the ESSID (aka wireless network name) and, optionally, the WEP key.
+
+    First, ensure the interface is active:
+
+    ip link set dev wlp9s0 up
+
+    To connect to an open network with the name GentooNode:
+
+    iw dev wlp9s0 connect -w GentooNode
+
+Application specific configuration
+Tip
+These steps are provided for users where using nmtui is not able to configure their network's needs.
+
+The following methods are not generally required, but may be helpful in situations where additional configuration is required for Internet connectivity.
+Configure web proxies
+
+If the internet is accessed through a web proxy, then it will be necessary to define proxy information to for Portage to properly access the proxy for each supported protocol. Portage observes the http_proxy, ftp_proxy, and RSYNC_PROXY environment variables in order to download packages via its wget and rsync retrieval mechanisms.
+
+Certain text-mode web browsers such as links can also make use of environment variables that define web proxy settings; in particular for the HTTPS access it also will require the https_proxy environment variable to be defined. While Portage will be influenced without passing extra run time parameters during invocation, links will require proxy settings to be set.
+
+In most cases, it is sufficient to define environment variables using the server hostname. In the following example, it is assumed the proxy server host is called proxy.gentoo.org and the port is 8080.
+Note
+The # symbol in the following commands is a comment. It has been added for clarity only and does not need to be typed when entering the commands.
+
+To define an HTTP proxy (for HTTP and HTTPS traffic):
+export http_proxy="http://proxy.gentoo.org:8080" # Applies to Portage and Links
+export https_proxy="http://proxy.gentoo.org:8080" # Only applies for Links
+
+If the HTTP proxy requires authentication, set a username and password with the following syntax:
+export http_proxy="http://username:password@proxy.gentoo.org:8080" # Applies to Portage and Links
+export https_proxy="http://username:password@proxy.gentoo.org:8080" # Only applies for Links
+
+Start links using the following parameters for proxy support:
+links -http-proxy ${http_proxy} -https-proxy ${https_proxy}
+
+To define an FTP proxy for Portage and/or links:
+export ftp_proxy="ftp://proxy.gentoo.org:8080" # Applies to Portage and Links
+
+Start links using the following parameter for a FTP proxy:
+links -ftp-proxy ${ftp_proxy}
+
+To define an RSYNC proxy for Portage:
+export RSYNC_PROXY="proxy.gentoo.org:8080" # Applies to Portage; Links does not support a rsync proxy
+Using pppoe-setup for ADSL
+
+If PPPoE is required for Internet access, the Gentoo boot media includes the pppoe-setup script to simplify ppp configuration.
+
+During setup, pppoe-setup will ask for:
+
+    The name of the Ethernet interface connected to the ADSL modem.
+    The PPPoE username and password.
+    DNS server IPs.
+    Whether or not a firewall is needed.
+
+pppoe-setup
+pppoe-start
+
+In the event of failure, credentials in /etc/ppp/pap-secrets or /etc/ppp/chap-secrets should be verified. If credentials are correct, PPPoE Ethernet interface selection should be checked.
+Using PPTP
+
+If PPTP support is needed, pptpclient can be used, but requires configuration prior to usage.
+
+Edit /etc/ppp/pap-secrets or /etc/ppp/chap-secrets so it contains the correct username/password combination:
+nano /etc/ppp/chap-secrets
+
+Then adjust /etc/ppp/options.pptp if necessary:
+nano /etc/ppp/options.pptp
+
+Once configuration is complete, run pptp (along with the options that couldn't be set in options.pptp) to connect the server:
+pptp <server ipv4 address>
+Internet and IP basics
+
+If all of the above fails, the network must be configured manually. This is not particularly difficult, but should be done with consideration. This section serves to clarify terminology and introduce users to basic networking concepts pertaining to manually configuring an Internet connection.
+Tip
+Some CPE (Carrier Provided Equipment) combines the functions of a router, access point, modem, DHCP server, and DNS server into one unit. It's important to differentiate the functions of a device from the physical appliance.
+Interfaces and addresses
+
+Network interfaces are logical representations of network devices. An interface needs an address to communicate with other devices on the network. While only a single address is required, multiple addresses can be assigned to a single interface. This is especially useful for dual stack (IPv4 + IPv6) configurations.
+
+For consistency, this primer will assume the interface enp1s0 will be using the address 192.168.0.2.
+Important
+IP addresses can be set arbitrarily. As a result, it's possible for multiple devices to use the same IP address, resulting in an address conflict. Address conflicts should be avoided by using DHCP or SLAAC.
+Tip
+IPv6 typically uses StateLess Address AutoConfiguration (SLAAC) for address configuration. In most cases, manually setting IPv6 addresses is a bad practice. If a specific address suffix is preferred, interface identification tokens can be used.
+Networks and CIDR
+
+Once an address is chosen, how does a device know how to talk to other devices?
+
+IP addresses are associated with networks. IP networks are contiguous logical ranges of addresses.
+
+Classless Inter-Domain Routing or CIDR notation is used to distinguish network sizes.
+
+    The CIDR value, often notated starting with a /, represents the size of the network.
+        The formula 2 ^ (32 - CIDR) can be used to calculate network size.
+        Once network size is calculated, usable node count must be reduced by 2.
+            The first IP in a network is the Network address, and the last is typically the Broadcast address. These addresses are special and cannot be used by normal hosts.
+
+Tip
+The most common CIDR values are /24, and /32, representing 254 nodes and a single node respectively.
+
+A CIDR of /24 is the de-facto default network size. This corresponds to a subnet mask of 255.255.255.0, where the last 8 bits are reserved for IP addresses for nodes on a network.
+
+The notation: 192.168.0.2/24 can be interpreted as:
+
+    The address 192.168.0.2
+    On the network 192.168.0.0
+    With a size of 254 (2 ^ (32 - 24) - 2)
+        Usable IPs are in the range 192.168.0.1 - 192.168.0.254
+    With a broadcast address of 192.168.0.255
+        In most cases, the last address on a network is used as the broadcast address, but this can be changed.
+
+Using this configuration, a device should be able to communicate with any host on the same network (192.168.0.0).
+The Internet
+
+Once a device is on a network, how does it know how to talk to devices on the Internet?
+
+To communicate with devices outside of local networks, routing must be used. A router is simply a network device that forwards traffic for other devices. The term default route or gateway typically refers to whatever device on the current network is used for external network access.
+Tip
+It's a standard practice to make the gateway the first or last IP on a network.
+
+If an Internet-connected router is available at 192.168.0.1, it can be used as the default route, granting Internet access.
+
+To summarize:
+
+    Interfaces must be configured with an address and network information, such as the CIDR value.
+    Local network access is used to access a router on the same network.
+    The default route is configured, so traffic destined for external networks is forwarded to the gateway, providing Internet access.
+
+The Domain Name System
+
+Remembering IPs is hard. The Domain Name System was created to allow mapping between Domain Names and IP addresses.
+
+Linux systems use /etc/resolv.conf to define nameservers to be used for DNS resolution.
+Tip
+Many routers can also function as a DNS server, and using a local DNS server can augment privacy and speed up queries through caching.
+
+Many ISPs run a DNS server that is generally advertised to the gateway over DHCP. Using a local DNS server tends to improve query latency, but most public DNS servers will return the same results, so server usage is largely based on preference.
+Manual and static IP network configuration
+Interface address configuration
+Important
+When manually configuring IP addresses, the local network topology must be considered. IP addresses can be set arbitrarily; conflicts may cause network disruption.
+
+To configure enp1s0 with the address 192.168.0.2 and CIDR /24:
+ip address add 192.168.0.2/24 dev enp1s0
+Tip
+The start of this command can be shortened to ip a.
+Default route configuration
+
+Configuring address and network information for an interface will configure link routes, allowing communication with that network segment:
+ip route
+
+192.168.0.0/24 dev enp1s0 proto kernel scope link src 192.168.0.2
+
+Tip
+This command can be shortened to ip r.
+
+The default route can be set to 192.168.0.1 with:
+ip route add default via 192.168.0.1
+DNS configuration
+
+Nameserver info is typically acquired using DHCP, but can be set manually by adding nameserver entries to /etc/resolv.conf.
+Warning
+If dhcpcd is running, changes to /etc/resolv.conf will not persist. Status can be checked with ps x | grep dhcpcd.
+
+nano is included in Gentoo boot media and can be used to edit /etc/resolv.conf with:
+nano /etc/resolv.conf
+
+Lines containing the keyword nameserver followed by a DNS server IP address are queried in order of definition:
+FILE /etc/resolv.confUse Quad9 DNS.
+
+nameserver 9.9.9.9
+nameserver 149.112.112.112
+
+FILE /etc/resolv.confUse Cloudflare DNS.
+
+nameserver 1.1.1.1
+nameserver 1.0.0.1
+
+DNS status can be checked by pinging a domain name:
+ping -c 3 gentoo.org
+
+Once connectivity has been verified, continue with Preparing the disks.
+
